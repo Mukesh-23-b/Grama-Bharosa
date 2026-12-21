@@ -1,9 +1,0 @@
-node_modules/
-dist/
-.env*
-!.env.example
-.base44/
-.DS_Store
-*.log
-*.local
-*.zip
