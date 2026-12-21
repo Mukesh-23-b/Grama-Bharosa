@@ -1,0 +1,96 @@
+{
+  "name": "Order",
+  "type": "object",
+  "properties": {
+    "buyer_id": {
+      "type": "string"
+    },
+    "buyer_name": {
+      "type": "string"
+    },
+    "seller_id": {
+      "type": "string"
+    },
+    "artisan_name": {
+      "type": "string"
+    },
+    "product_id": {
+      "type": "string"
+    },
+    "product_title": {
+      "type": "string"
+    },
+    "price": {
+      "type": "number"
+    },
+    "quantity": {
+      "type": "number"
+    },
+    "total": {
+      "type": "number"
+    },
+    "status": {
+      "type": "string"
+    },
+    "delivery": {
+      "type": "object"
+    },
+    "payment_status": {
+      "type": "string"
+    },
+    "payment_method": {
+      "type": "string"
+    },
+    "utr_number": {
+      "type": "string"
+    },
+    "timeline": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
+    "negotiated_price": {
+      "type": "number"
+    },
+    "negotiation_status": {
+      "type": "string"
+    },
+    "buyer_offer": {
+      "type": "number"
+    },
+    "artisan_counter": {
+      "type": "number"
+    },
+    "terms_set": {
+      "type": "boolean"
+    },
+    "advance_required": {
+      "type": "boolean"
+    },
+    "advance_amount": {
+      "type": "number"
+    },
+    "advance_paid": {
+      "type": "boolean"
+    },
+    "tracking_id": {
+      "type": "string"
+    }
+  },
+  "rls": {
+    "create": false,
+    "read": {
+      "$or": [
+        {
+          "data.buyer_id": "{{user.id}}"
+        },
+        {
+          "data.seller_id": "{{user.id}}"
+        }
+      ]
+    },
+    "update": false,
+    "delete": false
+  }
+}

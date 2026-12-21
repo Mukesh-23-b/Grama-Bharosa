@@ -1,0 +1,33 @@
+{
+  "name": "User",
+  "type": "object",
+  "properties": {
+    "kind": {
+      "type": "string"
+    },
+    "name": {
+      "type": "string"
+    },
+    "village": {
+      "type": "string"
+    },
+    "state": {
+      "type": "string"
+    },
+    "craft": {
+      "type": "string"
+    },
+    "story": {
+      "type": "string"
+    },
+    "profile_complete": {
+      "type": "boolean"
+    },
+    "lat": {
+      "type": "number"
+    },
+    "lng": {
+      "type": "number"
+    }
+  }
+}

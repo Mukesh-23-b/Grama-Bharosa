@@ -1,0 +1,6 @@
+{
+  "name": "grama-bharosa",
+  "entitiesDir": "./entities",
+  "functionsDir": "./functions",
+  "site": { "outputDirectory": "./dist" }
+}

@@ -1,0 +1,51 @@
+{
+  "name": "Review",
+  "type": "object",
+  "properties": {
+    "buyer_id": {
+      "type": "string"
+    },
+    "buyer_name": {
+      "type": "string"
+    },
+    "seller_id": {
+      "type": "string"
+    },
+    "artisan_name": {
+      "type": "string"
+    },
+    "product_id": {
+      "type": "string"
+    },
+    "product_title": {
+      "type": "string"
+    },
+    "rating": {
+      "type": "number"
+    },
+    "title": {
+      "type": "string"
+    },
+    "body": {
+      "type": "string"
+    },
+    "quality": {
+      "type": "string"
+    },
+    "packaging": {
+      "type": "string"
+    },
+    "authenticity": {
+      "type": "string"
+    },
+    "delivery": {
+      "type": "string"
+    }
+  },
+  "rls": {
+    "create": false,
+    "read": true,
+    "update": false,
+    "delete": false
+  }
+}
