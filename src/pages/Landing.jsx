@@ -1,3 +1,5 @@
+import wheel from '../assets/wheel.jpg'
+import loom from '../assets/loom.jpg'
 import { cloud } from '../lib/data'
 import React, { useState } from 'react'
 import { Link } from 'react-router-dom'
@@ -86,7 +88,7 @@ export default function Landing() {
             <Motif large />
             <div className="arch">
               <img
-                src={hero}
+                src={wheel}
                 alt="A potter shaping a terracotta vessel on the wheel"
               />
             </div>
@@ -168,7 +170,7 @@ export default function Landing() {
         </section>
       )}
       <section className="wrap story">
-        <img src={photo(catalog[5])} alt="Indigo hand-block printed scarves" />
+        <img src={loom} alt="Weaving on a traditional loom" />
         <div>
           <div className="kicker">{t('Direct from the artisan')}</div>
           <h2>{t('Every craft has a maker.')}</h2>
@@ -205,7 +207,7 @@ export default function Landing() {
         </div>
         {!cloud && (
           <div className="wrap demoNote">
-            Local preview · Sample artisans, ratings and prices. Orders stay on
+            Local preview · Sample artisans, AI product images, ratings and prices. Orders stay on
             this device.
           </div>
         )}

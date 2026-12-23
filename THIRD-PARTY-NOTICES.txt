@@ -2168,3 +2168,7 @@ xmlhttprequest-ssl 2.1.3 · MIT
  FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
  OTHER DEALINGS IN THE SOFTWARE.
 
+
+Preview photography, Pexels License https://www.pexels.com/license/
+https://www.pexels.com/photo/person-hands-hand-working-9736302/
+https://www.pexels.com/photo/a-person-using-a-loom-14330289/

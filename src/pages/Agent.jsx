@@ -16,13 +16,14 @@ import { useShop } from '../lib/store'
 import { invoke, cloud } from '../lib/data'
 import { matching, photo, money, categories } from '../lib/catalog'
 import { Language, Orb, Brand, useVoice } from '../components/UI'
+import { respond } from '../lib/oryn'
 const intents = {
   orders: /my orders|track|orders|ఆర్డర్లు|ऑर्डर दिखा|ஆர்டர்கள்/i,
   marketplace: /marketplace|open market|మార్కెట్|बाज़ार/i,
   maps: /near me|nearby|map|దగ్గర|మ్యాప్|नक्शा/i,
   chat: /message|chat|సందేశ|चैट/i,
   wishlist: /wishlist|saved|ఇష్టమైన|पसंद/i,
-  seller: /sell|list a|workshop|అమ్మ|बेचना/i,
+  seller: /\\bsell\\b|list a product|workshop|అమ్మ|बेचना/i,
 }
 export default function Agent() {
   const { t, lang, online, products, user, go, add, toast } = useShop(),
@@ -35,17 +36,18 @@ export default function Agent() {
   const input = useRef(),
     last = useRef()
   const { listening, start } = useVoice((txt) => {
-    write(txt)
+    if (!txt.trim()) return
     ask(txt, true)
   })
   useEffect(() => {
     last.current?.scrollIntoView({ block: 'nearest' })
   }, [rows.length])
   function speak(s) {
-    if (!audio || !window.speechSynthesis) return
+    if (!audio || !window.speechSynthesis || !window.SpeechSynthesisUtterance)
+      return
     window.speechSynthesis.cancel()
     const u = new SpeechSynthesisUtterance(s)
-    u.lang = lang + '-IN'
+    u.lang = /[\u0c00-\u0c7f]/.test(s) ? 'te-IN' : 'en-IN'
     u.onstart = () => setState('speaking')
     u.onend = u.onerror = () => setState('idle')
     window.speechSynthesis.speak(u)
@@ -73,6 +75,18 @@ export default function Agent() {
     )
     if (action) {
       go('/' + action)
+      return
+    }
+    if (!cloud || !online || !user) {
+      const result = respond(
+        products,
+        categories.find((c) => q === t(c)) || q,
+        rows,
+        lang,
+      )
+      set((old) => [...old, { q, ...result }])
+      setState('idle')
+      if (voice || !mode) speak(result.reply)
       return
     }
     let list = matching(
@@ -120,6 +134,7 @@ export default function Agent() {
             aria-label="Toggle speech"
             className="icon"
             onClick={() => {
+              setState('idle')
               sound(!audio)
               window.speechSynthesis?.cancel()
             }}
@@ -154,11 +169,13 @@ export default function Agent() {
         </section>
         {!rows.length && (
           <div className="row wrapRow center">
-            {['Pottery', 'Textiles', 'Artisan map', 'Orders'].map((s) => (
-              <button key={s} className="pill" onClick={() => ask(t(s))}>
-                {t(s)}
-              </button>
-            ))}
+            {['Pottery', 'Textiles', 'Artisan map', 'Orders', 'Hello Oryn'].map(
+              (s) => (
+                <button key={s} className="pill" onClick={() => ask(t(s))}>
+                  {t(s)}
+                </button>
+              ),
+            )}
           </div>
         )}
         <div className="stack">
@@ -186,6 +203,19 @@ export default function Agent() {
               ))}
             </div>
           ))}
+          {rows.at(-1)?.list.length > 0 && (
+            <div className="row wrapRow">
+              {[
+                'Who made it?',
+                'How much for two?',
+                'Show me something cheaper',
+              ].map((x) => (
+                <button className="pill" key={x} onClick={() => ask(x)}>
+                  {x}
+                </button>
+              ))}
+            </div>
+          )}
           <div ref={last} />
         </div>
         <div className="composer">
@@ -200,7 +230,10 @@ export default function Agent() {
               className="icon"
               type="button"
               aria-label="Toggle input mode"
-              onClick={() => type(!mode)}
+              onClick={() => {
+                if (listening) start()
+                type(!mode)
+              }}
             >
               {mode ? <AudioLines /> : <Keyboard />}
             </button>
@@ -223,7 +256,10 @@ export default function Agent() {
               type="button"
               className="icon clay"
               aria-label="Microphone"
-              onClick={start}
+              onClick={() => {
+                setState('idle')
+                start()
+              }}
             >
               {listening ? <Square /> : <Mic />}
             </button>
