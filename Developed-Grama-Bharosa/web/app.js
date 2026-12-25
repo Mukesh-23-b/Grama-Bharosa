@@ -20,16 +20,84 @@ const btn=(text,action,c='')=>`<button type="button" class="${c}" onclick="${act
 const nav=(i,p,c='')=>btn(t(i),`go('${p}')`,c)
 const input=(k,label,value='',type='text')=>`<label>${label}<input id="${k}" name="${k}" type="${type}" value="${esc(value)}" autocomplete="off"></label>`
 const pic=p=>p.art?`<div class="pic ${p.art}"></div>`:`<img loading="lazy" alt="${esc(p.title)}" src="${esc(p.photos[0])}">`
-const opt=(key,i)=>`<select aria-label="${key}" onchange="setLang('${key}',+this.value)">${lang.map((x,j)=>`<option value="${j}" ${i===j?'selected':''}>${x}</option>`).join('')}</select>`
-function setLang(key,i){L[key]=i;if(key==='voice')v=i;else l=i;go('start');if(key==='voice'){L.pause='0';say(roleQ[v],listen)}}
-const greeting=['Welcome to Grama Bharosa. I am Oryn, your friend. Would you like to buy or sell?','గ్రామ భరోసాకు స్వాగతం. నేను మీ స్నేహితుడిని ఓరిన్. మీరు కొనాలనుకుంటున్నారా లేదా అమ్మాలనుకుంటున్నారా?','ग्राम भरोसा में स्वागत है। मैं ओरिन हूँ। खरीदना है या बेचना है?','வணக்கம், நான் ஓரின். வாங்க வேண்டுமா விற்க வேண்டுமா?','ನಮಸ್ಕಾರ, ನಾನು ಓರಿನ್. ಖರೀದಿಸಲು ಅಥವಾ ಮಾರಲು ಬಯಸುವಿರಾ?']
+const opt=(key,i)=>`<select aria-label="${key}" onchange="setLang('${key}',+this.value)">${key==='voice'&&!selectedVoice?'<option disabled selected>Choose language</option>':''}${lang.map((x,j)=>`<option value="${j}" ${(key==='ui'||selectedVoice)&&i===j?'selected':''}>${x}</option>`).join('')}</select>`
+function setLang(key,i){L[key]=i;if(key==='voice'){v=i;selectedVoice=true}else l=i;go('start');if(key==='voice'){L.pause='0';say(roleQ[v],listen)}}
 let voiceRound=0,watchdog,autoGuide=false
-const hello=['Welcome to Grama Bharosa. I’m Oryn, your friend. Which language would you like? Say Telugu, English, Hindi, Tamil or Kannada.','గ్రామ భరోసాకు స్వాగతం. నేను మీ స్నేహితుడిని ఓరిన్. మీతో ఏ భాషలో మాట్లాడాలి? తెలుగు, ఇంగ్లీష్, హిందీ, తమిళం లేదా కన్నడ?','ग्राम भरोसा में स्वागत है। मैं आपका दोस्त ओरिन हूँ। किस भाषा में बात करें?','வணக்கம். நான் உங்கள் நண்பன் ஓரின். எந்த மொழியில் பேசலாம்?','ನಮಸ್ಕಾರ. ನಾನು ನಿಮ್ಮ ಸ್ನೇಹಿತ ಓರಿನ್. ಯಾವ ಭಾಷೆಯಲ್ಲಿ ಮಾತನಾಡಲಿ?']
-const roleQ=['Would you like to buy or sell?','మీరు కొనాలనుకుంటున్నారా లేదా అమ్మాలనుకుంటున్నారా?','आप खरीदना चाहते हैं या बेचना?','வாங்க வேண்டுமா விற்க வேண்டுமா?','ಖರೀದಿಸಲು ಅಥವಾ ಮಾರಲು ಬಯಸುವಿರಾ?']
+const hello=[
+ "Hi, I’m Oryn. Which language would you like me to speak?",
+ "నేను మీతో ఏ భాషలో మాట్లాడాలి?",
+ "मैं आपसे किस भाषा में बात करूँ?",
+ "நான் உங்களிடம் எந்த மொழியில் பேசட்டும்?",
+ "ನಾನು ನಿಮ್ಮ ಜೊತೆ ಯಾವ ಭಾಷೆಯಲ್ಲಿ ಮಾತನಾಡಲಿ?"
+]
+let choosing=false,languageTimer,selectedVoice=false
+function bestVoice(synth,i){
+ const code=codes[i].toLowerCase(),base=code.split('-')[0]
+ const score=a=>(/natural|neural|premium|enhanced/i.test(a.name)?15:0)+(a.lang.replace('_','-').toLowerCase()===code?10:0)+(a.localService?2:0)
+ return (synth.getVoices?.()||[]).filter(a=>a.lang.toLowerCase().split(/[-_]/)[0]===base).sort((a,b)=>score(b)-score(a))[0]
+}
+function askLanguage(i){
+ if(page!=='start'||document.hidden||L.pause==='1')return
+ if(i>=hello.length){
+  stop();feedback('Choose your language below or tap Start Oryn to try again.');return
+ }
+ selectedVoice=false
+ say(hello[i],()=>waitForAnswer(i),i)
+ choosing=true
+}
+function waitForAnswer(i){
+ stop();choosing=true
+ const turn=voiceRound,R=window.SpeechRecognition||window.webkitSpeechRecognition
+ let replied=false,started=false,armed=false
+ const valid=()=>turn===voiceRound&&choosing&&!document.hidden&&page==='start'
+ function advance(){if(valid()&&!replied)askLanguage(i+1)}
+ function arm(){
+  if(armed||!valid())return
+  armed=true;document.body.classList.add('hearing')
+  feedback(hello[i])
+  languageTimer=setTimeout(advance,2000)
+ }
+ function speech(){
+  if(!valid())return
+  started=true;clearTimeout(languageTimer)
+ }
+ function nextTry(){
+  if(!valid())return
+  stop();feedback('I missed that. Tap Start Oryn or choose your language.')
+ }
+ if(!R){arm();return}
+ try{
+  const mic=rec=new R();mic.lang=codes[i];mic.interimResults=true;mic.maxAlternatives=3
+  mic.onstart=arm;mic.onspeechstart=speech
+  mic.onresult=e=>{
+   if(!valid())return
+   speech()
+   const result=e.results[e.resultIndex||0]
+   if(result.isFinal===false)return
+   replied=true
+   const spoken=result[0].transcript.trim().toLowerCase()
+   if(/^(stop|cancel|ఆపు|रुको|நிறுத்து|ನಿಲ್ಲಿಸಿ)[.!]?$/.test(spoken))return silence()
+   const explicit=pickLanguage(spoken)
+   const detected=[/\b(hello|speak|please|prefer|yes|hi|want)\b/,/[\u0c00-\u0c7f]|namaskaram|matlad|cheppu|naaku/,/[\u0900-\u097f]/,/[\u0b80-\u0bff]/,/[\u0c80-\u0cff]/].findIndex(r=>r.test(spoken))
+   const selected=explicit>=0?explicit:detected
+   if(selected<0)return nextTry()
+   setLang('voice',selected)
+  }
+  mic.onerror=e=>{
+   if(!valid())return
+   if(e.error==='not-allowed'||e.error==='service-not-allowed'){stop();feedback('Microphone blocked · Choose a language below.');return}
+   if(started)return nextTry()
+   arm()
+  }
+  mic.onend=()=>{if(!valid()||replied)return;if(started)nextTry();else arm()}
+  mic.start()
+ }catch{arm()}
+}
+const roleQ=['Would you like to buy or sell?','సరే, తెలుగులో మాట్లాడుకుందాం. మీరు ఏదైనా కొనాలనుకుంటున్నారా, లేక అమ్మాలనుకుంటున్నారా?','आप खरीदना चाहते हैं या बेचना?','வாங்க வேண்டுமா விற்க வேண்டுமா?','ಖರೀದಿಸಲು ಅಥವಾ ಮಾರಲು ಬಯಸುವಿರಾ?']
 const searchQ=['What would you like to buy?','మీరు ఏం కొనాలనుకుంటున్నారు?','आप क्या खरीदना चाहते हैं?','என்ன வாங்க விரும்புகிறீர்கள்?','ಏನು ಖರೀದಿಸಲು ಬಯಸುತ್ತೀರಿ?']
 function feedback(s){if($('#orynChat')?.open){$('#voiceStatusChat').textContent=s;return}const el=$('#voiceStatus');if(el)el.textContent=s;else if(s)msg(s)}
 function stop(){
- voiceRound++;clearTimeout(watchdog);auto=false
+ voiceRound++;choosing=false;clearTimeout(languageTimer);clearTimeout(watchdog);auto=false
  const last=rec;rec=null
  try{last?.abort()}catch{}
  window.speechSynthesis?.cancel()
@@ -37,27 +105,50 @@ function stop(){
  feedback('')
 }
 function silence(){L.pause='1';autoGuide=false;stop();feedback('Voice paused · Tap Start to resume')}
-function say(text,next){
+function say(text,next,locale=v){
  stop()
  const turn=voiceRound,synth=window.speechSynthesis
- const failed=()=>{if(turn!==voiceRound)return;stop();feedback('Tap Start Oryn or use manual controls.')}
+ const failed=e=>{if(turn!==voiceRound)return
+ if(text===hello[locale]&&['language-unavailable','voice-unavailable','synthesis-failed'].includes(e?.error)){next();return}
+ stop();feedback('Tap Start Oryn or use manual controls.')}
+ if(!synth&&text===hello[locale]){next();return}
  if(!synth){feedback('Speech unavailable · Use the buttons');return}
  try{
- const u=new SpeechSynthesisUtterance(text);u.lang=codes[v]
- const voice=synth.getVoices?.().find(a=>a.lang.replace('_','-').toLowerCase()===codes[v].toLowerCase())
+ const phrases=text===hello[0]?['Hi, I’m Oryn.','Which language would you like me to speak?']:[text]
+ const u=new SpeechSynthesisUtterance(phrases[0]);u.lang=codes[locale]
+ u.rate=locale===0 ? 0.94 : 0.91
+ const voice=bestVoice(synth,locale)
  if(voice)u.voice=voice
+ else if(text===hello[locale]&&synth.getVoices?.().length){next();return}
  feedback(text)
  watchdog=setTimeout(failed,4000)
  u.onstart=()=>{if(turn!==voiceRound)return;clearTimeout(watchdog);document.body.classList.add('talk')}
  u.onend=()=>{if(turn!==voiceRound)return;clearTimeout(watchdog);document.body.classList.remove('talk');if(!document.hidden)next?.()}
- u.onerror=failed;synth.speak(u)
+ u.onerror=failed
+ if(phrases.length>1){
+  const done=u.onend
+  u.onend=()=>{
+   if(turn!==voiceRound||document.hidden)return
+   clearTimeout(watchdog)
+   watchdog=setTimeout(()=>{
+    if(turn!==voiceRound||document.hidden)return
+    const question=new SpeechSynthesisUtterance(phrases[1])
+    question.lang=u.lang;question.rate=0.94
+    if(voice)question.voice=voice
+    question.onstart=u.onstart;question.onerror=failed;question.onend=done
+    watchdog=setTimeout(failed,4000)
+    synth.speak(question)
+   },320)
+  }
+ }
+ synth.speak(u)
  }catch{failed()}
 }
 function beginVoice(manual=false){
  if(manual)L.pause='0'
  if(page!=='start'||document.hidden||L.pause==='1')return
  autoGuide=true
- say(L.voice==null?hello[v]:greeting[v],listen)
+ selectedVoice=false;askLanguage(0)
 }
 function listen(){
  stop();let R=window.SpeechRecognition||window.webkitSpeechRecognition
@@ -76,7 +167,7 @@ function listen(){
  }catch{finish('Tap Start Oryn to try again')}
 }
 function pickLanguage(s){
- return [/english|ఇంగ్లి|ఇంగ్లీ|अंग्रेज|इंग्लिश|ஆங்கில|ಇಂಗ್ಲಿ/,/telugu|తెలుగు|తెల్గు|तेलुग|தெலுங்கு|ತೆಲುಗು/,/hindi|హిందీ|హింది|हिंदी|हिन्दी|இந்தி|ಹಿಂದಿ/,/tamil|తమిళ|तमिल|தமிழ்|ತಮಿಳ/,/kannada|కన్నడ|कन्नड़|கன்னட|ಕನ್ನಡ/].findIndex(r=>r.test(s))
+ return [/english|ఇంగ్లి|ఇంగ్లీ|अंग्रेज|इंग्लिश|ஆங்கில|ಇಂಗ್ಲಿ/,/telugu|telgu|telegu|తెలుగు|తెల్గు|तेलुग|தெலுங்கு|ತೆಲುಗು/,/hindi|హిందీ|హింది|हिंदी|हिन्दी|இந்தி|ಹಿಂದಿ/,/tamil|తమిళ|तमिल|தமிழ்|ತಮಿಳ/,/kannada|కన్నడ|कन्नड़|கன்னட|ಕನ್ನಡ/].findIndex(r=>r.test(s))
 }
 document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()})
 window.addEventListener('pagehide',stop)
@@ -111,7 +202,7 @@ function go(p){
  foot.innerHTML=nav(0,'home')+nav(1,'stories')+btn(t(20),'listen()','mic')+nav(2,'sell')+nav(3,'requests')
  foot.onmousedown=e=>e.preventDefault()
  const view=$('#view')
- if(p==='start')view.innerHTML=`<div class="aura" aria-hidden="true"><div class="orb"></div></div><h1>Namaste, I’m Oryn.</h1><div class="waves">▂ ▃ ▅ ▇ ▄ ▆ ▂</div><p id="voiceStatus" aria-live="polite">${L.pause==='1'?'Voice paused':L.voice==null?hello[l]:roleQ[l]}</p><div class="row">${btn('Start Oryn','beginVoice(true)','gold')}${btn(t(8),'silence()')}</div>${btn('Talk to Oryn','chatScreen()')}<small>Allow microphone for guidance. Speech may be processed online.</small><div class="grid"><label>Display${opt('ui',l)}</label><label>Oryn voice${opt('voice',v)}</label></div><div class="grid">${nav(4,'home')}${nav(5,'sell')}</div>${nav(1,'stories')}<small>Demo · Use sample details only. Camera access is requested when adding photos.</small><details><summary>Type a command</summary><input id="cmd" onkeydown="if(event.key==='Enter')command(this.value)" placeholder="Stories, buy, sell…"></details>`
+ if(p==='start')view.innerHTML=`<div class="aura" aria-hidden="true"><div class="orb"></div></div><h1>Namaste, I’m Oryn.</h1><div class="waves">▂ ▃ ▅ ▇ ▄ ▆ ▂</div><p id="voiceStatus" aria-live="polite">${L.pause==='1'?'Voice paused':hello[0]}</p><div class="row">${btn('Start Oryn','beginVoice(true)','gold')}${btn(t(8),'silence()')}</div>${btn('Talk to Oryn','chatScreen()')}<small>Allow microphone for guidance. Speech may be processed online.</small><div class="grid"><label>Display${opt('ui',l)}</label><label>Oryn voice${opt('voice',v)}</label></div><div class="grid">${nav(4,'home')}${nav(5,'sell')}</div>${nav(1,'stories')}<small>Demo · Use sample details only. Camera access is requested when adding photos.</small><details><summary>Type a command</summary><input id="cmd" onkeydown="if(event.key==='Enter')command(this.value)" placeholder="Stories, buy, sell…"></details>`
  if(p==='home'){view.innerHTML=`<input type="search" id="query" placeholder="${t(9)}" oninput="filter(this.value)"><section class="hero"><h1>From their<br>hands. To<br>the world.</h1>${nav(1,'stories','small')}</section><div class="row"><h2>Featured crafts</h2>${btn('Refresh','refresh()','small alt')}</div><div class="grid" id="items"></div>`;filter('')}
  if(p==='stories')paper()
  if(p==='register')view.innerHTML=`<form onsubmit="register(event)"><h2>Artisan · Demo</h2><p>Use test data only. No OTP. Session belongs to this browser. Tap a field then Ask Oryn to dictate.</p>${btn('Guide me','guide()','alt')}${input('who',t(14))}${input('phone',t(15),'','tel')}${input('again',t(16),'','tel')}<button>${t(17)}</button></form>`
