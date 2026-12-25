@@ -21,40 +21,84 @@ const nav=(i,p,c='')=>btn(t(i),`go('${p}')`,c)
 const input=(k,label,value='',type='text')=>`<label>${label}<input id="${k}" name="${k}" type="${type}" value="${esc(value)}" autocomplete="off"></label>`
 const pic=p=>p.art?`<div class="pic ${p.art}"></div>`:`<img loading="lazy" alt="${esc(p.title)}" src="${esc(p.photos[0])}">`
 const opt=(key,i)=>`<select aria-label="${key}" onchange="setLang('${key}',+this.value)">${lang.map((x,j)=>`<option value="${j}" ${i===j?'selected':''}>${x}</option>`).join('')}</select>`
-function setLang(key,i){L[key]=i;if(key==='voice')v=i;else l=i;go('start')}
+function setLang(key,i){L[key]=i;if(key==='voice')v=i;else l=i;go('start');if(key==='voice'){L.pause='0';say(roleQ[v],listen)}}
 const greeting=['Welcome to Grama Bharosa. I am Oryn, your friend. Would you like to buy or sell?','గ్రామ భరోసాకు స్వాగతం. నేను మీ స్నేహితుడిని ఓరిన్. మీరు కొనాలనుకుంటున్నారా లేదా అమ్మాలనుకుంటున్నారా?','ग्राम भरोसा में स्वागत है। मैं ओरिन हूँ। खरीदना है या बेचना है?','வணக்கம், நான் ஓரின். வாங்க வேண்டுமா விற்க வேண்டுமா?','ನಮಸ್ಕಾರ, ನಾನು ಓರಿನ್. ಖರೀದಿಸಲು ಅಥವಾ ಮಾರಲು ಬಯಸುವಿರಾ?']
-function stop(){voiceRound++;auto=false;window.speechSynthesis?.cancel();rec?.abort();document.body.classList.remove('talk')}
+let voiceRound=0,watchdog,autoGuide=false
+const hello=['Welcome to Grama Bharosa. I’m Oryn, your friend. Which language would you like? Say Telugu, English, Hindi, Tamil or Kannada.','గ్రామ భరోసాకు స్వాగతం. నేను మీ స్నేహితుడిని ఓరిన్. మీతో ఏ భాషలో మాట్లాడాలి? తెలుగు, ఇంగ్లీష్, హిందీ, తమిళం లేదా కన్నడ?','ग्राम भरोसा में स्वागत है। मैं आपका दोस्त ओरिन हूँ। किस भाषा में बात करें?','வணக்கம். நான் உங்கள் நண்பன் ஓரின். எந்த மொழியில் பேசலாம்?','ನಮಸ್ಕಾರ. ನಾನು ನಿಮ್ಮ ಸ್ನೇಹಿತ ಓರಿನ್. ಯಾವ ಭಾಷೆಯಲ್ಲಿ ಮಾತನಾಡಲಿ?']
+const roleQ=['Would you like to buy or sell?','మీరు కొనాలనుకుంటున్నారా లేదా అమ్మాలనుకుంటున్నారా?','आप खरीदना चाहते हैं या बेचना?','வாங்க வேண்டுமா விற்க வேண்டுமா?','ಖರೀದಿಸಲು ಅಥವಾ ಮಾರಲು ಬಯಸುವಿರಾ?']
+const searchQ=['What would you like to buy?','మీరు ఏం కొనాలనుకుంటున్నారు?','आप क्या खरीदना चाहते हैं?','என்ன வாங்க விரும்புகிறீர்கள்?','ಏನು ಖರೀದಿಸಲು ಬಯಸುತ್ತೀರಿ?']
+function feedback(s){const el=$('#voiceStatus');if(el)el.textContent=s;else if(s)msg(s)}
+function stop(){
+ voiceRound++;clearTimeout(watchdog);auto=false
+ const last=rec;rec=null
+ try{last?.abort()}catch{}
+ window.speechSynthesis?.cancel()
+ document.body.classList.remove('talk','hearing')
+ feedback('')
+}
+function silence(){L.pause='1';autoGuide=false;stop();feedback('Voice paused · Tap Start to resume')}
 function say(text,next){
- stop();if(!window.speechSynthesis)return msg('Voice unavailable. Use the buttons.')
- let u=new SpeechSynthesisUtterance(text);u.lang=codes[v];document.body.classList.add('talk')
- u.onend=()=>{document.body.classList.remove('talk');next?.()};u.onerror=()=>document.body.classList.remove('talk');speechSynthesis.speak(u)
+ stop()
+ const turn=voiceRound,synth=window.speechSynthesis
+ const failed=()=>{if(turn!==voiceRound)return;stop();feedback('Tap Start Oryn or use manual controls.')}
+ if(!synth){feedback('Speech unavailable · Use the buttons');return}
+ try{
+ const u=new SpeechSynthesisUtterance(text);u.lang=codes[v]
+ const voice=synth.getVoices?.().find(a=>a.lang.replace('_','-').toLowerCase()===codes[v].toLowerCase())
+ if(voice)u.voice=voice
+ feedback(text)
+ watchdog=setTimeout(failed,4000)
+ u.onstart=()=>{if(turn!==voiceRound)return;clearTimeout(watchdog);document.body.classList.add('talk')}
+ u.onend=()=>{if(turn!==voiceRound)return;clearTimeout(watchdog);document.body.classList.remove('talk');if(!document.hidden)next?.()}
+ u.onerror=failed;synth.speak(u)
+ }catch{failed()}
+}
+function beginVoice(manual=false){
+ if(manual)L.pause='0'
+ if(page!=='start'||document.hidden||L.pause==='1')return
+ autoGuide=true
+ say(L.voice==null?hello[v]:greeting[v],listen)
 }
 function listen(){
  stop();let R=window.SpeechRecognition||window.webkitSpeechRecognition
- if(!R)return msg('Speech unavailable. Type a command or use the buttons.')
+ if(!R)return feedback('Voice input unavailable · Choose a button')
+ const turn=voiceRound
  const target=document.activeElement?.matches('input,textarea')?document.activeElement:null
- rec=new R();rec.lang=codes[v];rec.onresult=e=>{msg('');command(e.results[0][0].transcript,target)}
- rec.onerror=e=>{if(e.error!=='aborted')msg('Microphone unavailable. Try typing.')}
- try{rec.start();msg('Listening…')}catch{msg('Try again')}
+ let handled=false
+ function finish(message){if(turn!==voiceRound)return;handled=true;document.body.classList.remove('hearing');feedback(message)}
+ try{
+ let mic=rec=new R();mic.lang=codes[v]
+ mic.onstart=()=>{if(turn!==voiceRound)return;document.body.classList.add('hearing');feedback(['Listening…','వింటున్నాను…','सुन रहा हूँ…','கேட்கிறேன்…','ಕೇಳುತ್ತಿದ್ದೇನೆ…'][v])}
+ mic.onresult=e=>{if(turn!==voiceRound||handled)return;finish('');command(e.results[0][0].transcript,target)}
+ mic.onerror=e=>finish(e.error==='not-allowed'?'Microphone blocked · Use manual controls':'Try again or use the buttons')
+ mic.onend=()=>{if(!handled)finish('Tap the microphone to try again')}
+ mic.start()
+ }catch{finish('Tap Start Oryn to try again')}
 }
+function pickLanguage(s){
+ return [/english|ఇంగ్లి|ఇంగ్లీ|अंग्रेज|इंग्लिश|ஆங்கில|ಇಂಗ್ಲಿ/,/telugu|తెలుగు|తెల్గు|तेलुग|தெலுங்கு|ತೆಲುಗು/,/hindi|హిందీ|హింది|हिंदी|हिन्दी|இந்தி|ಹಿಂದಿ/,/tamil|తమిళ|तमिल|தமிழ்|ತಮಿಳ/,/kannada|కన్నడ|कन्नड़|கன்னட|ಕನ್ನಡ/].findIndex(r=>r.test(s))
+}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()})
+window.addEventListener('pagehide',stop)
 function command(raw,target){
  const s=raw.toLowerCase().trim()
  if(/stop|aapu|ఆపు|रोक|நிறுத்து|ನಿಲ್ಲಿ/.test(s)){stop();return}
  if(target&&target.id!=='cmd'){target.value=target.type==='tel'||target.type==='number'?s.replace(/\D/g,''):raw;target.dispatchEvent(new Event('input',{bubbles:true}));return}
  if(page==='start'){
- const i=[/english|ఇంగ్లీష్/,/telugu|తెలుగు/,/hindi|हिंदी/,/tamil|தமிழ்/,/kannada|ಕನ್ನಡ/].findIndex(r=>r.test(s))
- if(i>=0){setLang('voice',i);return say(greeting[v],listen)}
+ const i=pickLanguage(s)
+ if(i>=0)return setLang('voice',i)
  }
  if(/story|stories|katha|కథ|వార్త|कहान|கதை|ಕಥೆ/.test(s)&&!/read|chadu|చద/.test(s))return go('stories')
  if(/next|tarva|తర్వ|అగల|अगल|அடுத்து|ಮುಂದೆ/.test(s))return move(1)
  if(/previous|mundu|ముందు|पिछला|முன்|ಹಿಂದೆ/.test(s))return move(-1)
  if(/read|chadu|చద|पढ़|படி|ಓದಿ/.test(s))return readStory()
  if(/product|వస్తు|ప్రొడక్ట్/.test(s)&&page==='stories')return detail(products().indexOf(stories()[idx]))
- if(/sell|amma|అమ్మ|बेच|விற்க|ಮಾರ/.test(s)){go('sell');guide();return}
- if(/buy|home|kona|కొన|खरीद|வாங்க|ಖರೀ/.test(s))return go('home')
+ if(/sell|seller|artisan|ammaali|ammali|ammala|అమ్మ|విక్రయ|సెల్|बेच|விற்க|ಮಾರ/.test(s)){autoGuide=true;go('sell');guide();return}
+ if(/buy|buyer|kona|కొన|కావాలి|బయ్యర్|खरीद|வாங்க|ಖರೀ/.test(s)){go('home');say(searchQ[v],listen);return}
+ if(/home/.test(s))return go('home')
  if(/review|చూపించు/.test(s)&&page==='sell')return review()
  if(/^(publish|confirm and publish|ప్రచురించు)[.!]?$/.test(s)&&page==='review')return publish()
- if(page==='home'){$('#query').value=raw;filter(raw);return}
+ if(page==='home'){let q=/కుండ|pot|घड़ा|பானை|ಮಡಕೆ/.test(s)?'pot':/bag|సంచి|बैग|பை|ಚೀಲ/.test(s)?'bag':raw;$('#query').value=q;filter(q);return}
  msg('Try Home, Stories, Read, Next, Products or Sell')
 }
 function go(p){
@@ -65,7 +109,7 @@ function go(p){
  foot.innerHTML=nav(0,'home')+nav(1,'stories')+btn(t(20),'listen()','mic')+nav(2,'sell')+nav(3,'requests')
  foot.onmousedown=e=>e.preventDefault()
  const view=$('#view')
- if(p==='start')view.innerHTML=`<div class="orb"></div><h1>Namaste, I’m Oryn.</h1><p>${greeting[l]}</p><div class="grid"><label>Display${opt('ui',l)}</label><label>Oryn voice${opt('voice',v)}</label></div>${btn('Continue with Oryn', 'say(greeting[v],listen)','gold')}<div class="grid">${nav(4,'home')}${nav(5,'sell')}</div>${nav(1,'stories')}<small>Demo · Use sample details only. Voice may use your browser’s cloud service. Microphone is optional. Camera access is requested when adding photos.</small><details><summary>Type a command</summary><input id="cmd" onkeydown="if(event.key==='Enter')command(this.value)" placeholder="Stories, buy, sell…"></details>`
+ if(p==='start')view.innerHTML=`<div class="orb"></div><h1>Namaste, I’m Oryn.</h1><div class="waves">▂ ▃ ▅ ▇ ▄ ▆ ▂</div><p id="voiceStatus" aria-live="polite">${L.pause==='1'?'Voice paused':L.voice==null?hello[l]:roleQ[l]}</p><div class="row">${btn('Start Oryn','beginVoice(true)','gold')}${btn(t(8),'silence()')}</div><small>Allow microphone for guidance. Speech may be processed online.</small><div class="grid"><label>Display${opt('ui',l)}</label><label>Oryn voice${opt('voice',v)}</label></div><div class="grid">${nav(4,'home')}${nav(5,'sell')}</div>${nav(1,'stories')}<small>Demo · Use sample details only. Camera access is requested when adding photos.</small><details><summary>Type a command</summary><input id="cmd" onkeydown="if(event.key==='Enter')command(this.value)" placeholder="Stories, buy, sell…"></details>`
  if(p==='home'){view.innerHTML=`<input type="search" id="query" placeholder="${t(9)}" oninput="filter(this.value)"><section class="hero"><h1>From their<br>hands. To<br>the world.</h1>${nav(1,'stories','small')}</section><div class="row"><h2>Featured crafts</h2>${btn('Refresh','refresh()','small alt')}</div><div class="grid" id="items"></div>`;filter('')}
  if(p==='stories')paper()
  if(p==='register')view.innerHTML=`<form onsubmit="register(event)"><h2>Artisan · Demo</h2><p>Use test data only. No OTP. Session belongs to this browser. Tap a field then Ask Oryn to dictate.</p>${btn('Guide me','guide()','alt')}${input('who',t(14))}${input('phone',t(15),'','tel')}${input('again',t(16),'','tel')}<button>${t(17)}</button></form>`
@@ -87,7 +131,7 @@ ontouchend=e=>{if(!touch)return;let a=e.changedTouches[0],x=a.clientX-touch.clie
 async function register(e){
  e.preventDefault();let d=Object.fromEntries(new FormData(e.target))
  if(!d.who.trim()||!/^[6-9]\d{9}$/.test(d.phone)||d.phone!==d.again)return msg('Enter a name and the same 10 digits twice.')
- try{await api('register',d);profile=L.nameGB=d.who;go('sell')}catch{msg('Connect and retry registration')}
+ try{await api('register',d);profile=L.nameGB=d.who;go('sell');if(autoGuide)guide()}catch{msg('Connect and retry registration')}
 }
 function local(key,value){
  return new Promise((resolve,reject)=>{if(!db)return reject();let tr=db.transaction('cache','readwrite'),s=tr.objectStore('cache'),r=value===undefined?s.get(key):s.put(value,key);tr.oncomplete=()=>resolve(r.result);tr.onabort=reject})
@@ -151,13 +195,13 @@ async function refresh(p='home'){
  if(p)go(p)
 }
 async function init(){
+ go('start');beginVoice()
  try{db=await new Promise((ok,no)=>{let r=indexedDB.open('gb1',1);r.onupgradeneeded=()=>r.result.createObjectStore('cache');r.onsuccess=()=>ok(r.result);r.onerror=no})
  draft=await local('draft')||draft;data.products=await local('catalog')||[]}catch{}
- go('start');await refresh(null);if(draft.confirm)publish()
+ await refresh(null);if(draft.confirm)publish()
 }
 ononline=()=>{if(draft.confirm)publish();else refresh(null)}
 navigator.serviceWorker?.register('/sw.js').catch(()=>{})
-init()
 
 const prompts=[
  ['What is your name?','Say your ten digit test phone number.','Repeat the number.','Say continue to register or stop to cancel.','Take four different photos. Then tap Guide me.','What did you make?','Describe it.','What price in rupees?','Review your payment options and story, then tap Review listing.'],
@@ -166,9 +210,9 @@ const prompts=[
  ['பெயர் என்ன?','சோதனை தொலைபேசி எண் சொல்லுங்கள்.','மீண்டும் சொல்லுங்கள்.','தொடரவும் என்று சொல்லுங்கள்.','நான்கு படங்கள் எடுக்கவும்.','என்ன செய்தீர்கள்?','விவரிக்கவும்.','விலை என்ன?','பணம் செலுத்தும் முறையை சரிபார்க்கவும்.'],
  ['ಹೆಸರೇನು?','ಪರೀಕ್ಷೆಯ ಫೋನ್ ಸಂಖ್ಯೆ ಹೇಳಿ.','ಮತ್ತೆ ಹೇಳಿ.','ಮುಂದುವರಿ ಎಂದು ಹೇಳಿ.','ನಾಲ್ಕು ಚಿತ್ರಗಳನ್ನು ತೆಗೆಯಿರಿ.','ಏನು ಮಾಡಿದ್ದೀರಿ?','ವಿವರಿಸಿ.','ಬೆಲೆ ಎಷ್ಟು?','ಪಾವತಿ ಆಯ್ಕೆಗಳನ್ನು ಪರಿಶೀಲಿಸಿ.']
 ]
-let voiceRound=0
+
 function guide(n=page==='register'?0:draft.photos.filter(Boolean).length===4?5:4){
- const stage=page,field=['who','phone','again',null,null,'title','desc','price'][n]
+ autoGuide=true;const stage=page,field=['who','phone','again',null,null,'title','desc','price'][n]
  const message=prompts[v][n],R=window.SpeechRecognition||window.webkitSpeechRecognition
  if(!R||!window.speechSynthesis)return msg('Voice unavailable. Use manual fields.')
  if(field)document.querySelector('[name="'+field+'"]').focus()
@@ -194,3 +238,5 @@ function guide(n=page==='register'?0:draft.photos.filter(Boolean).length===4?5:4
  })
 }
 function cancelQueue(){draft.confirm=false;save();go('sell');msg('Automatic retry stopped. Check Home for any completed upload.')}
+
+init()
