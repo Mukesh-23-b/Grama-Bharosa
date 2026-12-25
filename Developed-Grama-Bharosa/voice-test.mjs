@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 const source=readFileSync(new URL('./web/app.js',import.meta.url),'utf8')
 function session(L={}){
  const elements={},said=[],heard=[]
- const ctx={localStorage:L,setTimeout(){},clearTimeout(){},setInterval(){},addEventListener(){},scrollTo(){},navigator:{},fetch:()=>new Promise(()=>{}),document:{addEventListener(){},documentElement:{},body:{classList:{remove(){},add(){}}},querySelector(k){return elements[k]??={focus(){}}}},speechSynthesis:{speak(u){said.push(u)},cancel(){}},SpeechSynthesisUtterance:class{constructor(t){this.text=t}},SpeechRecognition:class{start(){heard.push(this)}abort(){}}}
+ const ctx={localStorage:L,setTimeout(){},clearTimeout(){},setInterval(){},addEventListener(){},scrollTo(){},navigator:{},fetch:()=>new Promise(()=>{}),document:{addEventListener(){},documentElement:{},body:{classList:{remove(){},add(){}}},querySelector(k){return elements[k]??={focus(){},querySelector(){return {insertAdjacentHTML(){}}}}}},speechSynthesis:{speak(u){said.push(u)},cancel(){}},SpeechSynthesisUtterance:class{constructor(t){this.text=t}},SpeechRecognition:class{start(){heard.push(this)}abort(){}}}
  ctx.window=ctx;vm.createContext(ctx)
  const run=s=>vm.runInContext(s,ctx)
  run(source)

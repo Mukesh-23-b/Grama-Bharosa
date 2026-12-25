@@ -17,7 +17,7 @@ http.createServer(async(req,res)=>{
  let url=req.url
  if(req.method==='GET'){
  let file=url==='/'?'index.html':url.slice(1)
- if(!['index.html','art.webp','sw.js','app.js','style.css'].includes(file)){res.writeHead(404);return res.end()}
+ if(!['index.html','art.webp','sw.js','app.js','style.css','exposure.js','studio.js','conversation.js','chat.js','model.js'].includes(file)){res.writeHead(404);return res.end()}
  res.setHeader('Content-Type',({'html':'text/html; charset=utf-8',webp:'image/webp',js:'text/javascript',css:'text/css'})[file.split('.')[1]])
  return res.end(fs.readFileSync('web/'+file))
  }

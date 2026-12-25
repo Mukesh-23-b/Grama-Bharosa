@@ -27,7 +27,7 @@ let voiceRound=0,watchdog,autoGuide=false
 const hello=['Welcome to Grama Bharosa. I’m Oryn, your friend. Which language would you like? Say Telugu, English, Hindi, Tamil or Kannada.','గ్రామ భరోసాకు స్వాగతం. నేను మీ స్నేహితుడిని ఓరిన్. మీతో ఏ భాషలో మాట్లాడాలి? తెలుగు, ఇంగ్లీష్, హిందీ, తమిళం లేదా కన్నడ?','ग्राम भरोसा में स्वागत है। मैं आपका दोस्त ओरिन हूँ। किस भाषा में बात करें?','வணக்கம். நான் உங்கள் நண்பன் ஓரின். எந்த மொழியில் பேசலாம்?','ನಮಸ್ಕಾರ. ನಾನು ನಿಮ್ಮ ಸ್ನೇಹಿತ ಓರಿನ್. ಯಾವ ಭಾಷೆಯಲ್ಲಿ ಮಾತನಾಡಲಿ?']
 const roleQ=['Would you like to buy or sell?','మీరు కొనాలనుకుంటున్నారా లేదా అమ్మాలనుకుంటున్నారా?','आप खरीदना चाहते हैं या बेचना?','வாங்க வேண்டுமா விற்க வேண்டுமா?','ಖರೀದಿಸಲು ಅಥವಾ ಮಾರಲು ಬಯಸುವಿರಾ?']
 const searchQ=['What would you like to buy?','మీరు ఏం కొనాలనుకుంటున్నారు?','आप क्या खरीदना चाहते हैं?','என்ன வாங்க விரும்புகிறீர்கள்?','ಏನು ಖರೀದಿಸಲು ಬಯಸುತ್ತೀರಿ?']
-function feedback(s){const el=$('#voiceStatus');if(el)el.textContent=s;else if(s)msg(s)}
+function feedback(s){if($('#orynChat')?.open){$('#voiceStatusChat').textContent=s;return}const el=$('#voiceStatus');if(el)el.textContent=s;else if(s)msg(s)}
 function stop(){
  voiceRound++;clearTimeout(watchdog);auto=false
  const last=rec;rec=null
@@ -81,6 +81,8 @@ function pickLanguage(s){
 document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()})
 window.addEventListener('pagehide',stop)
 function command(raw,target){
+ if($('#orynChat')?.open)return ask(raw,true)
+ if(/^(chat|talk to oryn|oryn|మాట్లాడు|చాట్)$/i.test(raw.trim())){chatScreen();return speakChat()}
  const s=raw.toLowerCase().trim()
  if(/stop|aapu|ఆపు|रोक|நிறுத்து|ನಿಲ್ಲಿ/.test(s)){stop();return}
  if(target&&target.id!=='cmd'){target.value=target.type==='tel'||target.type==='number'?s.replace(/\D/g,''):raw;target.dispatchEvent(new Event('input',{bubbles:true}));return}
@@ -99,7 +101,7 @@ function command(raw,target){
  if(/review|చూపించు/.test(s)&&page==='sell')return review()
  if(/^(publish|confirm and publish|ప్రచురించు)[.!]?$/.test(s)&&page==='review')return publish()
  if(page==='home'){let q=/కుండ|pot|घड़ा|பானை|ಮಡಕೆ/.test(s)?'pot':/bag|సంచి|बैग|பை|ಚೀಲ/.test(s)?'bag':raw;$('#query').value=q;filter(q);return}
- msg('Try Home, Stories, Read, Next, Products or Sell')
+ if(page==='start'){chatScreen();return ask(raw,true)}msg('Try Home, Stories, Read, Next, Products or Sell')
 }
 function go(p){
  stop();if(p==='sell'&&!profile)p='register'
@@ -109,12 +111,14 @@ function go(p){
  foot.innerHTML=nav(0,'home')+nav(1,'stories')+btn(t(20),'listen()','mic')+nav(2,'sell')+nav(3,'requests')
  foot.onmousedown=e=>e.preventDefault()
  const view=$('#view')
- if(p==='start')view.innerHTML=`<div class="orb"></div><h1>Namaste, I’m Oryn.</h1><div class="waves">▂ ▃ ▅ ▇ ▄ ▆ ▂</div><p id="voiceStatus" aria-live="polite">${L.pause==='1'?'Voice paused':L.voice==null?hello[l]:roleQ[l]}</p><div class="row">${btn('Start Oryn','beginVoice(true)','gold')}${btn(t(8),'silence()')}</div><small>Allow microphone for guidance. Speech may be processed online.</small><div class="grid"><label>Display${opt('ui',l)}</label><label>Oryn voice${opt('voice',v)}</label></div><div class="grid">${nav(4,'home')}${nav(5,'sell')}</div>${nav(1,'stories')}<small>Demo · Use sample details only. Camera access is requested when adding photos.</small><details><summary>Type a command</summary><input id="cmd" onkeydown="if(event.key==='Enter')command(this.value)" placeholder="Stories, buy, sell…"></details>`
+ if(p==='start')view.innerHTML=`<div class="aura" aria-hidden="true"><div class="orb"></div></div><h1>Namaste, I’m Oryn.</h1><div class="waves">▂ ▃ ▅ ▇ ▄ ▆ ▂</div><p id="voiceStatus" aria-live="polite">${L.pause==='1'?'Voice paused':L.voice==null?hello[l]:roleQ[l]}</p><div class="row">${btn('Start Oryn','beginVoice(true)','gold')}${btn(t(8),'silence()')}</div>${btn('Talk to Oryn','chatScreen()')}<small>Allow microphone for guidance. Speech may be processed online.</small><div class="grid"><label>Display${opt('ui',l)}</label><label>Oryn voice${opt('voice',v)}</label></div><div class="grid">${nav(4,'home')}${nav(5,'sell')}</div>${nav(1,'stories')}<small>Demo · Use sample details only. Camera access is requested when adding photos.</small><details><summary>Type a command</summary><input id="cmd" onkeydown="if(event.key==='Enter')command(this.value)" placeholder="Stories, buy, sell…"></details>`
  if(p==='home'){view.innerHTML=`<input type="search" id="query" placeholder="${t(9)}" oninput="filter(this.value)"><section class="hero"><h1>From their<br>hands. To<br>the world.</h1>${nav(1,'stories','small')}</section><div class="row"><h2>Featured crafts</h2>${btn('Refresh','refresh()','small alt')}</div><div class="grid" id="items"></div>`;filter('')}
  if(p==='stories')paper()
  if(p==='register')view.innerHTML=`<form onsubmit="register(event)"><h2>Artisan · Demo</h2><p>Use test data only. No OTP. Session belongs to this browser. Tap a field then Ask Oryn to dictate.</p>${btn('Guide me','guide()','alt')}${input('who',t(14))}${input('phone',t(15),'','tel')}${input('again',t(16),'','tel')}<button>${t(17)}</button></form>`
  if(p==='sell')seller()
  if(p==='requests')inbox()
+ if(p!=='start')main.querySelector('header').insertAdjacentHTML('beforeend',btn('Oryn','chatScreen()','small'))
+ 
  if(draft.confirm&&p!=='review')view.insertAdjacentHTML('afterbegin',btn('Queued · Stop retry','cancelQueue()','alt'))
 }
 function filter(s){$('#items').innerHTML=products().map((p,i)=>[p.title,p.desc,p.district].join(' ').toLowerCase().includes(s.toLowerCase())?`<button class="tile" onclick="detail(${i})">${pic(p)}<h3>${esc(p.title)}</h3>₹${p.price} ${p.art?' · Sample':''}</button>`:'').join('')||'No matches'}
@@ -140,7 +144,7 @@ function save(){return local('draft',draft).catch(()=>msg('Device storage unavai
 function seller(){
  const d=draft
  $('#view').innerHTML=`<form id="seller"><div class="row"><h2>${t(2)} · ${esc(profile)}</h2>${btn('Guide me','guide()','small alt')}</div><p>Four different photos required. Tap a field and use Ask Oryn to dictate.</p><div class="grid">${['Front','Side','Back','Detail'].map((x,i)=>`<label>${x}${d.photos[i]?`<img src="${d.photos[i]}">`:''}<input type="file" accept="image/*" onchange="photo(this,${i})"></label>`).join('')}</div>${input('title',t(19),d.title)}<label>${t(18)}<textarea name="desc">${esc(d.desc)}</textarea></label>${btn('Draft from title','describe()','alt')}${input('price',t(13)+' ₹',d.price,'number')}<small id="prices">Local examples only · External prices unavailable</small><h3>Payment options · Demo</h3>${[['online','Online · UPI / QR'],['cod','Cash on delivery']].map(([k,x])=>`<label><input name="${k}" type="checkbox" ${d[k]?'checked':''}>${x}</label><br>`).join('')}${input('advance','COD advance per item ₹',d.advance||0,'number')}<label><input type="checkbox" name="share" ${d.share?'checked':''}>Share my story publicly</label>${input('author','Public maker name',d.author||profile)}${input('district','District only',d.district)}<textarea name="story" placeholder="My craft story">${esc(d.story)}</textarea><p>Keep contact details out of text and photos. Use sample data only.</p>${btn(t(10),"save();msg('Draft saved on this browser')",'alt')}${btn(t(11),'review()')}</form>`
- $('#seller').oninput=capture;$('#seller').onsubmit=e=>e.preventDefault()
+ lightButtons();$('#seller').oninput=capture;$('#seller').onsubmit=e=>e.preventDefault()
 }
 function capture(){
  let f=$('#seller');if(!f)return
@@ -154,8 +158,8 @@ async function photo(el,i){
  try{let a=await createImageBitmap(el.files[0]),c=document.createElement('canvas'),scale=Math.min(1,1120/Math.max(a.width,a.height))
  c.width=a.width*scale;c.height=a.height*scale;c.getContext('2d').drawImage(a,0,0,c.width,c.height);a.close()
  let s=c.toDataURL('image/jpeg',.88)
- if(s.length>1500000||draft.photos.includes(s))return msg('Choose a smaller, distinct view.')
- draft.photos[i]=s;draft.keys??=[];draft.keys[i]=null;capture();seller()
+ if(s.length>1500000||(draft.photos.includes(s)||draft.originals?.includes(s)))return msg('Choose a smaller, distinct view.')
+ draft.originals??=[];draft.originals[i]=s;draft.photos[i]=s;draft.keys??=[];draft.keys[i]=null;capture();seller()
  }catch{msg('Try a JPEG photo')}
 }
 function review(){
@@ -171,7 +175,7 @@ async function publish(){
  try{
  for(let i=0;i<4;i++){if(!d.confirm)return;if(!d.keys[i]){msg('Uploading '+(i+1)+'/4');let img=d.photos[i],r=await api('photo',{photo:img});if(!d.confirm||d.photos[i]!==img)return;d.keys[i]=r.key;await save()}}
  if(!d.confirm)return
- const {photos,...body}=d;if(!d.share){delete body.author;delete body.district;delete body.story}
+ const {photos,originals,...body}=d;if(!d.share){delete body.author;delete body.district;delete body.story}
  await api('publish',body);draft={photos:[],online:true};await save();delay=3000;await refresh('home');msg('Published')
  }catch(e){if(!d.confirm)return;if(e.name==='TypeError'||e.name==='TimeoutError'){msg('Queued · reconnect to retry');if(page==='review')$('#view').insertAdjacentHTML('afterbegin',btn('Stop retry','cancelQueue()','alt'));setTimeout(()=>draft.confirm&&publish(),delay);delay=Math.min(60000,delay*2)}else{d.confirm=false;save();msg(e.message)}}finally{busy=false}
 }
